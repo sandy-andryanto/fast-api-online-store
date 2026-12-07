@@ -51,7 +51,7 @@
 			<li>Product Detail Page</li>
 			<li>Shopping Cart</li>
 			<li>Checkout Process</li>
-			<li>Newslettter</li>
+			<li>Newsletter</li>
 		</ol>
 	</li>
 </ol>
@@ -66,8 +66,8 @@
 		Backend Technologies
 		<ol type="1">
 			<li>MySQL 5.7 / Maria DB 11.3</li>
-			<li>Python 3.x</li>
-			<li>Pip 20.x </li>
+			<li>Python 3.10+ (3.12 recommended)</li>
+			<li>uv (Python package &amp; project manager)</li>
 			<li>Fast API</li>
 		</ol>
 	</li>
@@ -91,32 +91,64 @@ cd fast-api-online-store
 ```
 
 #### 2. Install backend dependencies, please move to directory fast-api-online-store/backend
+The backend is a [uv](https://docs.astral.sh/uv/) project, so there is no `requirements.txt` and no system MySQL client library to install.
 ```shell
-pip install "fastapi[standard]" or pip3 install "fastapi[standard]"
-pip install -r requirements.txt or pip3 install -r requirements.txt
-# For Linux Based Only
-sudo apt-get install pkg-config python3-dev default-libmysqlclient-dev build-essential 
+# install uv once (see https://docs.astral.sh/uv/getting-started/installation/)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+cd backend
+uv sync              # creates .venv, installs everything from pyproject.toml / uv.lock
+# production install without dev tools (faker, ruff, pytest):
+# uv sync --no-dev
 ```
 
 #### 3. Make a .env in fast-api-online-store/backend file and customize its settings 
 ```shell
-APP_ENV=
-DB_HOST=
-DB_PORT=
+cp .env.example .env
+```
+```shell
+# development | production
+APP_ENV=development
+DB_HOST=localhost
+DB_PORT=3306
 DB_NAME=
 DB_USERNAME=
 DB_PASSWORD=
+# HS256, HS384 or HS512
 ALGORITHM=HS256
-JWT_SECRET_KEY= # openssl rand -hex 32 in console
-JWT_REFRESH_SECRET_KEY= 
+# generate with: openssl rand -hex 32
+JWT_SECRET_KEY=
+JWT_REFRESH_SECRET_KEY=
+# optional: access token lifetime in minutes (default 10080 = 7 days)
+JWT_EXPIRE_MINUTES=10080
+# optional: comma separated allowed origins, * = any
+CORS_ORIGINS=*
 ```
+
+> With `APP_ENV=development` the demo data is seeded on startup (every seeded user has the password `Qwerty123!`),
+> and the register / forgot-password endpoints also return the confirmation / reset token, because no mail service is wired up yet.
+> In any other environment those tokens are **not** returned.
 
 #### 4. Start MySQL / Maria DB Service , Seed data and Running REST API
 ```shell
 sudo service mysqld start / sudo systemctl start mariadb
-CREATE DATABASE {database-name}
-fastapi dev main.py
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+```sql
+CREATE DATABASE {database-name};
+```
+```shell
+cd backend
+uv run fastapi dev main.py
+# or
+uv run uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+Tables are created automatically on startup. Interactive API docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+
+Useful developer commands:
+```shell
+uv run ruff check .      # lint
+uv run ruff format .     # format
+uv add <package>         # add a dependency
 ```
 
 #### 5. Install frontend dependencies, please move to directory fast-api-online-store/frontend
@@ -136,7 +168,7 @@ cd frontend
 npm run dev
 ```
 
-#### 8. Access application by entering [https://localhost:5173](https://localhost:5173) in the browser.
+#### 8. Access application by entering [http://localhost:5173](http://localhost:5173) in the browser.
 
 <br/>
 <img src="https://5an9y4lf0n50.github.io/demo-images/online-store/store.png" alt="store" />

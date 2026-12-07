@@ -1,200 +1,137 @@
 """
- * This file is part of the Sandy Andryanto Online Store Website.
- *
- * @author     Sandy Andryanto <sandy.andryanto.official@gmail.com>
- * @copyright  2025
- *
- * For the full copyright and license information,
- * please view the LICENSE.md file that was distributed
- * with this source code.
+This file is part of the Sandy Andryanto Online Store Website.
+
+@author     Sandy Andryanto <sandy.andryanto.official@gmail.com>
+@copyright  2025
+
+For the full copyright and license information,
+please view the LICENSE.md file that was distributed
+with this source code.
 """
 
-from fastapi import APIRouter, Depends, Security, File, UploadFile
-from fastapi.responses import JSONResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from fastapi.encoders import jsonable_encoder
-from typing import Annotated
-from sqlalchemy import or_, and_
-from sqlalchemy.orm import Session
-from password_strength import PasswordPolicy
-from passlib.context import CryptContext
-from sqlalchemy.sql import text
-from .security import JWTBearer
-from .auth import auth_user, signJWT
-from .database import get_db
-from .schema import *
-from .model import *
-
-import shutil
 import uuid
-import pathlib
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
+from sqlalchemy import and_, or_
+from sqlalchemy.orm import Session
+
+from . import config
+from .auth import signJWT
+from .database import get_db
+from .model import Activity, User
+from .schema import UserPasswordSchema, UserProfileSchema
+from .security import get_current_user
+from .utils import WEAK_PASSWORD_MESSAGE, hash_password, order_clause, password_is_strong, serialize, utcnow, verify_password
 
 view_profile = APIRouter()
-security = HTTPBearer()
 
-@view_profile.get("/api/profile/detail",  dependencies=[Depends(JWTBearer())])
-def view_profile_me(credentials: HTTPAuthorizationCredentials = Security(security)):
-    access_token = credentials.credentials
-    user = auth_user(access_token)
-    return JSONResponse(content=jsonable_encoder(user), status_code=200)
+ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "gif", "webp"}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 
-@view_profile.get("/api/profile/activity",  dependencies=[Depends(JWTBearer())])
+def _log(db: Session, user: User, subject: str, event: str, description: str):
+    now = utcnow()
+    db.add(Activity(user_id=user.id, subject=subject, event=event, description=description, created_at=now, updated_at=now))
+
+
+@view_profile.get("/api/profile/detail")
+def view_profile_me(user: User = Depends(get_current_user)):
+    return JSONResponse(content=jsonable_encoder(serialize(user, exclude=("password",))), status_code=200)
+
+
+@view_profile.get("/api/profile/activity")
 def view_profile_activity(
-        credentials: HTTPAuthorizationCredentials = Security(security),
         db: Session = Depends(get_db),
-        page: int = 1,
-        limit: int = 10,
+        user: User = Depends(get_current_user),
+        page: int = Query(1, ge=1),
+        limit: int = Query(10, ge=1, le=100),
         order_dir: str = "activities.id",
         order_desc: str = "desc",
         search: str | None = None
     ):
-   
-    offset = ((page-1)*limit)
-    access_token = credentials.credentials
-    session = auth_user(access_token)
-    user_id = session["id"]
-    total = db.query(Activity).filter(User.id == user_id).count()
-    data = db.query(Activity).order_by(text(f"{order_dir} {order_desc}")).filter(User.id == user_id)
-    
-    if search != None:
-        data = data.filter(or_(Activity.event.ilike(f'%{search}%'), Activity.description.ilike(f'%{search}%')))
-        
-    data = data.limit(limit).offset(offset)
 
-    payload = {
-        "total": total,
-        "data": data.all()
-    }
-   
+    # Bug fix: this used `filter(User.id == user_id)` on an Activity query, which
+    # produced a cross join and returned *every* user's activities.
+    query = db.query(Activity).filter(Activity.user_id == user.id)
+    total = query.count()
+
+    if search:
+        query = query.filter(or_(Activity.event.ilike(f"%{search}%"), Activity.description.ilike(f"%{search}%")))
+
+    rows = query.order_by(order_clause(Activity, order_dir, order_desc)).limit(limit).offset((page - 1) * limit).all()
+
+    payload = {"total": total, "data": [serialize(r) for r in rows]}
     return JSONResponse(content=jsonable_encoder(payload), status_code=200)
 
 
-@view_profile.post("/api/profile/update",  dependencies=[Depends(JWTBearer())])
-def view_profile_update(form: UserProfileSchema, db: Session = Depends(get_db), credentials: HTTPAuthorizationCredentials = Security(security)):
-    
-    date_now = datetime.datetime.now()
-    access_token = credentials.credentials
-    session = auth_user(access_token)
-    user_id = session["id"]
-    session_user = db.query(User).filter(User.id == user_id).first()
-    
-    user_email = db.query(User).filter(and_(User.email == form.email, User.id != user_id)).count()
-    if user_email > 0:
+@view_profile.post("/api/profile/update")
+def view_profile_update(form: UserProfileSchema, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+
+    if db.query(User).filter(and_(User.email == form.email, User.id != user.id)).count() > 0:
         return JSONResponse(content="The e-mail address has already been taken.!", status_code=400)
-    
-    user_phone = db.query(User).filter(and_(User.phone == form.phone, User.id != user_id)).count()
-    if user_phone > 0:
+
+    if db.query(User).filter(and_(User.phone == form.phone, User.id != user.id)).count() > 0:
         return JSONResponse(content="The phone number has already been taken.!", status_code=400)
-    
-    update_user = { 
-        'email' : form.email, 
-        'phone' : form.phone, 
-        'first_name' : form.first_name, 
-        'last_name' : form.last_name, 
-        'gender' : form.gender, 
-        'country' : form.country, 
-        'city' : form.city, 
-        'address' : form.address, 
-        'zip_code' : form.zip_code, 
-        'updated_at' : date_now                
-    }
-    db.query(User).filter(User.id == user_id).update(update_user, synchronize_session=False)
+
+    for field in ("email", "phone", "first_name", "last_name", "gender", "country", "city", "address", "zip_code"):
+        setattr(user, field, getattr(form, field))
+    user.updated_at = utcnow()
+
+    _log(db, user, "Update Current User Profile", "Update Profile", "Edit user profile account")
     db.commit()
-    
-    activity = Activity(
-        user = session_user,
-        subject = "Update Current User Profile",
-        event = "Update Profile",
-        description = "Edit user profile account",
-        created_at = date_now,
-        updated_at = date_now,
-    )
-    db.add(activity)
-    db.commit()
-    
-    payload = signJWT(form.email)
+
+    payload = signJWT(form.email)  # the token is keyed by e-mail, which may just have changed
     payload["message"] = "Your profile has been changed"
-    
     return JSONResponse(content=jsonable_encoder(payload), status_code=200)
 
-@view_profile.post("/api/profile/upload",  dependencies=[Depends(JWTBearer())])
-def view_profile_upload(file_image: UploadFile = File(...), db: Session = Depends(get_db), credentials: HTTPAuthorizationCredentials = Security(security)):
-    
-    date_now = datetime.datetime.now()
-    access_token = credentials.credentials
-    session = auth_user(access_token)
-    image = session["image"]
-    user_id = session["id"]
-    session_user = db.query(User).filter(User.id == user_id).first()
-    
-    ext = file_image.filename.split(".")[-1]
-    file_name = str(uuid.uuid4())
-    path = f"uploads/{file_name}.{ext}"
-    with open(path, 'w+b') as file:
-        shutil.copyfileobj(file_image.file, file)
-        
-        if image != None:
-            pathlib.Path(f"./{image}").unlink(missing_ok=True)
-        
-        image = path
-        
-    update_user = { 'image': image,  'updated_at' : date_now }
-    db.query(User).filter(User.id == user_id).update(update_user, synchronize_session=False)
+
+@view_profile.post("/api/profile/upload")
+def view_profile_upload(file_image: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+
+    ext = Path(file_image.filename or "").suffix.lstrip(".").lower()
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        return JSONResponse(content="Only jpg, jpeg, png, gif and webp images are allowed.", status_code=400)
+
+    data = file_image.file.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        return JSONResponse(content="The image may not be larger than 5 MB.", status_code=400)
+
+    file_name = f"{uuid.uuid4()}.{ext}"
+    (config.UPLOAD_DIR / file_name).write_bytes(data)
+
+    old_image = user.image
+    user.image = f"uploads/{file_name}"
+    user.updated_at = utcnow()
+    _log(db, user, "Upload Current User Image", "Upload Profile Image", "Upload new user profile image")
     db.commit()
-    
-    activity = Activity(
-        user = session_user,
-        subject = "Upload Current User Image",
-        event = "Upload Profile Image",
-        description = "Upload new user profile image",
-        created_at = date_now,
-        updated_at = date_now,
-    )
-    db.add(activity)
-    db.commit()
-    
-    payload = {
-        "image": image,
-        "message": "Your profile image has been changed"
-    }
-    
+
+    # Remove the previous file only after the new one is safely stored, and never
+    # anything outside the uploads folder.
+    if old_image and old_image.startswith("uploads/"):
+        (config.UPLOAD_DIR / Path(old_image).name).unlink(missing_ok=True)
+
+    payload = {"image": user.image, "message": "Your profile image has been changed"}
     return JSONResponse(content=jsonable_encoder(payload), status_code=200)
 
-@view_profile.post("/api/profile/password", dependencies=[Depends(JWTBearer())])
-def view_profile_password(user: UserPasswordSchema, db: Session = Depends(get_db), credentials: HTTPAuthorizationCredentials = Security(security)):
-    
-    access_token = credentials.credentials
-    session = auth_user(access_token)
-    user_id = session["id"]
-    session_user = db.query(User).filter(User.id == user_id).first()
-    
-    date_now = datetime.datetime.now()
-    user_password = session_user.password
-    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-    verify = pwd_context.verify(user.current_password, user_password)
-    hash_password = pwd_context.hash(user.password)
-    
-    if user.password != user.password_confirm:
+
+@view_profile.post("/api/profile/password")
+def view_profile_password(form: UserPasswordSchema, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+
+    if form.password != form.password_confirm:
         return JSONResponse(content="Please make sure your passwords match.", status_code=400)
-    
-    # Check password from current user
-    if verify == False:
+
+    if not verify_password(form.current_password, user.password):
         return JSONResponse(content="Your password was not updated, since the provided current password does not match.!!", status_code=400)
-    
-    update_user = { 'password' : hash_password, 'updated_at' : date_now }
-    db.query(User).filter(User.id == user_id).update(update_user, synchronize_session=False)
+
+    if not password_is_strong(form.password):
+        return JSONResponse(content=WEAK_PASSWORD_MESSAGE, status_code=400)
+
+    user.password = hash_password(form.password)
+    user.updated_at = utcnow()
+    _log(db, user, "Update Current User Password", "Change Password", "Change new password account")
     db.commit()
-    
-    activity = Activity(
-        user = session_user,
-        subject = "Update Current User Password",
-        event = "Change Password",
-        description = "Change new password account",
-        created_at = date_now,
-        updated_at = date_now,
-    )
-    db.add(activity)
-    db.commit()
-    
+
     return JSONResponse(content="Your password has been changed!!", status_code=200)

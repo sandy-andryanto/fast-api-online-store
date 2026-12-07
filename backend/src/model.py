@@ -10,13 +10,12 @@
 """
 
 
-from sqlalchemy import Column, String, ForeignKey, DateTime, Integer, Table, Text, Numeric
-from sqlalchemy.dialects.mysql import  BIGINT, TINYINT, LONGTEXT, INTEGER
+from sqlalchemy import Column, DateTime, ForeignKey, Numeric, String, Table, Text
+from sqlalchemy.dialects.mysql import BIGINT, INTEGER, LONGTEXT, TINYINT
 from sqlalchemy.orm import relationship
 from decimal import Decimal
 from .database import Base
-
-import datetime
+from .utils import utcnow
 
 products_categories = Table(
     'products_categories',
@@ -57,8 +56,8 @@ class User(Base):
     address = Column(Text(), nullable=True)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     authentications = relationship('Authentication', back_populates='user')
     activities = relationship('Activity', back_populates='user')
@@ -78,8 +77,8 @@ class Authentication(Base):
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
     expired_at = Column(DateTime, index=True, nullable=True)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     user = relationship('User', back_populates='authentications')
     
@@ -94,8 +93,8 @@ class Activity(Base):
     description = Column(Text(), nullable=True)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     user = relationship('User', back_populates='activities')
     
@@ -109,8 +108,8 @@ class Brand(Base):
     description = Column(Text(), nullable=True)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     products = relationship('Product', back_populates='brand')
     
@@ -125,8 +124,8 @@ class Category(Base):
     displayed = Column(TINYINT(unsigned=True), index=True, default=0)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     products = relationship('Product', secondary=products_categories, back_populates='categories')
     
@@ -140,8 +139,8 @@ class Colour(Base):
     description = Column(Text(), nullable=True)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     products_inventories = relationship('ProductInventory', back_populates='colour')
     
@@ -154,8 +153,8 @@ class NewsLetter(Base):
     email = Column(String(180), index=True, nullable=False, unique=False)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     
 class Payment(Base):
     __tablename__ = 'payments'
@@ -166,8 +165,8 @@ class Payment(Base):
     description = Column(Text(), nullable=True)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     orders = relationship('Order', back_populates='payment')
     
@@ -180,8 +179,8 @@ class Setting(Base):
     key_value = Column(LONGTEXT(), nullable=False)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     
 class Size(Base):
     __tablename__ = 'sizes'
@@ -192,8 +191,8 @@ class Size(Base):
     description = Column(Text(), nullable=True)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     products_inventories = relationship('ProductInventory', back_populates='size')
     
@@ -214,8 +213,8 @@ class Product(Base):
     description = Column(LONGTEXT(), nullable=False)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     brand = relationship('Brand', back_populates='products')
     products_images = relationship('ProductImage', back_populates='product')
@@ -235,8 +234,8 @@ class ProductImage(Base):
     sort = Column(INTEGER(unsigned=True), index=True, default=0)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     product = relationship('Product', back_populates='products_images')
     
@@ -251,8 +250,8 @@ class ProductInventory(Base):
     stock = Column(INTEGER(unsigned=True), index=True, default=0)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     product = relationship('Product', back_populates='products_inventories')
     size = relationship('Size', back_populates='products_inventories')
@@ -270,8 +269,8 @@ class ProductReview(Base):
     review = Column(LONGTEXT(), nullable=False)
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     product = relationship('Product', back_populates='products_reviews')
     user = relationship('User', back_populates='products_reviews')
@@ -293,8 +292,8 @@ class Order(Base):
   
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     user = relationship('User', back_populates='orders')
     payment = relationship('Payment', back_populates='orders')
@@ -313,8 +312,8 @@ class OrderBilling(Base):
   
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     order = relationship('Order', back_populates='orders_billings')
    
@@ -332,8 +331,8 @@ class OrderDetail(Base):
   
     # Base Entity
     status = Column(TINYINT(unsigned=True), index=True, default=1)
-    created_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, index=True, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, index=True, default=utcnow)
+    updated_at = Column(DateTime, index=True, default=utcnow, onupdate=utcnow)
     # Relations
     order = relationship('Order', back_populates='orders_details')
     inventory = relationship('ProductInventory', back_populates='orders_details')

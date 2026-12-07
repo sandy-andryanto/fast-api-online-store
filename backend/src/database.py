@@ -1,41 +1,34 @@
 """
- * This file is part of the Sandy Andryanto Online Store Website.
- *
- * @author     Sandy Andryanto <sandy.andryanto.official@gmail.com>
- * @copyright  2025
- *
- * For the full copyright and license information,
- * please view the LICENSE.md file that was distributed
- * with this source code.
+This file is part of the Sandy Andryanto Online Store Website.
+
+@author     Sandy Andryanto <sandy.andryanto.official@gmail.com>
+@copyright  2025
+
+For the full copyright and license information,
+please view the LICENSE.md file that was distributed
+with this source code.
 """
 
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
-import os
-from dotenv import load_dotenv
+from sqlalchemy.engine import URL
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-load_dotenv()
+from . import config
 
-DB_HOST = os.getenv("DB_HOST")
-DB_PORT = os.getenv("DB_PORT")
-DB_NAME = os.getenv("DB_NAME")
-DB_USERNAME = os.getenv("DB_USERNAME")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-URL_DATABASE = (
-    "mysql+pymysql://"
-    + DB_USERNAME
-    + ":"
-    + DB_PASSWORD
-    + "@"
-    + DB_HOST
-    + ":"
-    + DB_PORT
-    + "/"
-    + DB_NAME
+config.validate()
+
+# URL.create() escapes special characters in the password (the old string
+# concatenation broke on passwords containing '@', '/', ':' ...).
+URL_DATABASE = URL.create(
+    "mysql+pymysql",
+    username=config.DB_USERNAME,
+    password=config.DB_PASSWORD,
+    host=config.DB_HOST,
+    port=config.DB_PORT,
+    database=config.DB_NAME,
 )
 
-engine = create_engine(URL_DATABASE)
+engine = create_engine(URL_DATABASE, pool_pre_ping=True, pool_recycle=3600)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()

@@ -10,7 +10,6 @@
 """
 
 from pydantic import BaseModel, EmailStr, Field
-from typing import List
 
 class UserLoginSchema(BaseModel):
     email: EmailStr
@@ -25,7 +24,7 @@ class UserResetSchema(BaseModel):
     password_confirm: str = Field(..., min_length=8)
     
 class UserRegisterSchema(BaseModel):
-    name: str = Field(..., min_length=8)
+    name: str = Field(..., min_length=3)
     email: EmailStr
     password: str = Field(..., min_length=8)
     password_confirm: str = Field(..., min_length=8)
@@ -52,10 +51,10 @@ class NewsLetterSchema(BaseModel):
 class CreateCartSchema(BaseModel):
     size_id: int
     colour_id: int
-    qty: int
+    qty: int = Field(..., ge=1)
     
 class CreateReviewSchema(BaseModel):
-    rating: int
+    rating: int = Field(..., ge=0)
     review: str = Field(..., min_length=2)
     
 class CheckoutSchema(BaseModel):

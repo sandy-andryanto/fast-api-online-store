@@ -1,0 +1,32 @@
+[project]
+name = "online-store-backend"
+version = "0.1.0"
+description = "FastAPI + SQLAlchemy (MySQL) backend for the online store"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    # fastapi[standard] bundles uvicorn, fastapi-cli (`fastapi dev`), python-multipart,
+    # email-validator, httpx and jinja2.
+    "fastapi[standard]>=0.115",
+    "sqlalchemy>=2.0",
+    "pymysql>=1.1",
+    "cryptography>=42",      # needed by PyMySQL for MySQL 8 (caching_sha2_password)
+    "python-dotenv>=1.0",
+    "pyjwt>=2.8",
+    "bcrypt>=4.1",
+]
+
+[dependency-groups]
+dev = [
+    "faker>=30",             # only used by src/seed.py when APP_ENV=development
+    "ruff>=0.6",
+    "pytest>=8",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501", "B008"]    # B008: FastAPI's Depends()/Query() in defaults is idiomatic

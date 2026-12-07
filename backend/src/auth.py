@@ -1,54 +1,42 @@
 """
- * This file is part of the Sandy Andryanto Online Store Website.
- *
- * @author     Sandy Andryanto <sandy.andryanto.official@gmail.com>
- * @copyright  2025
- *
- * For the full copyright and license information,
- * please view the LICENSE.md file that was distributed
- * with this source code.
+This file is part of the Sandy Andryanto Online Store Website.
+
+@author     Sandy Andryanto <sandy.andryanto.official@gmail.com>
+@copyright  2025
+
+For the full copyright and license information,
+please view the LICENSE.md file that was distributed
+with this source code.
 """
 
 import time
+
 import jwt
-import os
 
-from typing import Dict
-from dotenv import load_dotenv
-from .database import get_db
-from .model import User
+from . import config
 
-def token_response(token: str):
-    return {
-        "access_token": token
-    }  
 
-def signJWT(UserId: str) -> Dict[str, str]:
-    load_dotenv()
-    JWT_SECRET = os.getenv("JWT_SECRET_KEY")
-    ALGORITHM = os.getenv("ALGORITHM")
+def token_response(token: str) -> dict:
+    return {"access_token": token}
+
+
+def signJWT(UserId: str) -> dict:
+    expires = int(time.time()) + config.JWT_EXPIRE_MINUTES * 60
     payload = {
         "UserId": UserId,
-        "expires": time.time() + 9000000000
+        "expires": expires,  # kept for backwards compatibility with existing tokens
+        "exp": expires,  # standard claim, also validated by PyJWT
     }
-    token = jwt.encode(payload, JWT_SECRET, algorithm= ALGORITHM)
+    token = jwt.encode(payload, config.JWT_SECRET_KEY, algorithm=config.ALGORITHM)
     return token_response(token)
 
 
-def decodeJWT(token: str) -> dict:
-    load_dotenv()
-    JWT_SECRET = os.getenv("JWT_SECRET_KEY")
-    ALGORITHM = os.getenv("ALGORITHM")
+def decodeJWT(token: str) -> dict | None:
+    """Return the payload of a valid, unexpired token, otherwise None."""
     try:
-        decoded_token = jwt.decode(token, JWT_SECRET, algorithms=[ALGORITHM])
-        return decoded_token if decoded_token["expires"] >= time.time() else None
-    except:
-        return {}
-    
-def auth_user(token: str) -> dict:
-    db = next(get_db())
-    user_decode = decodeJWT(token)
-    email = user_decode["UserId"]
-    result = db.query(User).filter(User.email == email).first().__dict__
-    result.pop("password")
-    return result
+        decoded = jwt.decode(token, config.JWT_SECRET_KEY, algorithms=[config.ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    if decoded.get("expires", 0) < time.time():
+        return None
+    return decoded
